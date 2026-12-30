@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#fff7ed" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Ma Caisse" />
+  <title>Ma Boutique — Caisse Enregistreuse</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter (UI) & JetBrains Mono (Thermal Receipt) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- QRCode.js for crisp QR codes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Dynamic Favicon & Apple Touch Icon placeholders (populated automatically by JS) -->
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
+  <link id="dynamic-manifest" rel="manifest" href="" />
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #fdf8f3;
+      color: #1f2937;
+    }
+
+    .font-receipt {
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    /* Subtle paper zigzag bottom edge for thermal receipt preview */
+    .receipt-paper {
+      background: #ffffff;
+      position: relative;
+      box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0,0,0,0.05);
+    }
+
+    .receipt-edge {
+      background: linear-gradient(-45deg, transparent 8px, #ffffff 8px),
+                  linear-gradient(45deg, transparent 8px, #ffffff 8px);
+      background-repeat: repeat-x;
+      background-size: 16px 16px;
+      height: 16px;
+      width: 100%;
+    }
+
+    /* Toast animation */
+    @keyframes slideIn {
+      from { transform: translateY(-20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideIn 0.25s ease-out forwards;
+    }
+
+    /* Clean 58mm thermal printing styles */
+    @media print {
+      @page {
+        size: 58mm auto;
+        margin: 0;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area {
+        display: block !important;
+        width: 58mm !important;
+        margin: 0 auto !important;
+        padding: 4mm 3mm !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .receipt-edge {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container (No alert() used) -->
+  <div id="toast-container" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Header -->
+  <header class="no-print bg-white/90 backdrop-blur border-b border-orange-100 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Logo with Cute Boy Mascot -->
+      <div class="flex items-center gap-3">
+        <div id="header-mascot" class="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center shadow-sm overflow-hidden shrink-0"></div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold text-gray-900 leading-tight">Ma Boutique</h1>
+          <p class="text-xs text-gray-500 font-medium">Caisse enregistreuse • Crafts&amp;Co. 58mm</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher & Subtle PWA Install Button -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="inline-flex bg-orange-50 p-1 rounded-xl border border-orange-100">
+          <button id="tab-caisse" onclick="switchMode('caisse')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-gray-900 shadow-sm flex items-center gap-1.5">
+            <span>🏪</span> Mode Caisse (Moi)
+            <span id="notif-badge" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full">0</span>
+          </button>
+          <button id="tab-client" onclick="switchMode('client')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-gray-600 hover:text-gray-900 flex items-center gap-1.5">
+            <span>📱</span> Mode Client
+          </button>
+        </div>
+
+        <!-- Subtle PWA Install Button (hidden unless browser supports install) -->
+        <button id="btn-install-app"
+          class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 text-white hover:bg-gray-800 transition-all shadow-sm flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/>
+          </svg>
+          Installer l'app
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ========================================== -->
+    <!-- MODE CAISSE (MOI)                          -->
+    <!-- ========================================== -->
+    <section id="view-caisse" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Cash Register Keypad & Cart -->
+      <div class="no-print lg:col-span-7 flex flex-col gap-5">
+
+        <!-- Quick-Add Products Card -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-orange-100 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-gray-800 uppercase tracking-wide">Ajout rapide</h2>
+            <span class="text-xs text-gray-400">Cliquez pour remplir</span>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+            <button onclick="quickSelect('Bonbon', 0.50)" class="p-2.5 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-100 text-center transition active:scale-95">
+              <div class="text-xl">🍬</div>
+              <div class="text-xs font-semibold text-gray-800 mt-0.5">Bonbon</div>
+              <div class="text-[11px] text-gray-500">0,50 €</div>
+            </button>
+            <button onclick="quickSelect('Boisson', 1.50)" class="p-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-100 text-center transition active:scale-95">
+              <div class="text-xl">🥤</div>
+              <div class="text-xs font-semibold text-gray-800 mt-0.5">Boisson</div>
+              <div class="text-[11px] text-gray-500">1,50 €</div>
+            </button>
+            <button onclick="quickSelect('Snack', 2.00)" class="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-100 text-center transition active:scale-95">
+              <div class="text-xl">🍪</div>
+              <div class="text-xs font-semibold text-gray-800 mt-0.5">Snack</div>
+              <div class="text-[11px] text-gray-500">2,00 €</div>
+            </button>
+            <button onclick="quickSelect('Jouet', 5.00)" class="p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 text-center transition active:scale-95">
+              <div class="text-xl">🧸</div>
+              <div class="text-xs font-semibold text-gray-800 mt-0.5">Jouet</div>
+              <div class="text-[11px] text-gray-500">5,00 €</div>
+            </button>
+            <button onclick="quickSelect('Autre', 0)" class="p-2.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-center transition active:scale-95 col-span-3 sm:col-span-1">
+              <div class="text-xl">🛍️</div>
+              <div class="text-xs font-semibold text-gray-800 mt-0.5">Autre</div>
+              <div class="text-[11px] text-gray-500">Prix libre</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Keypad & Item Input Card -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-orange-100 shadow-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-4">
+            <div class="sm:col-span-6">
+              <label class="block text-xs font-semibold text-gray-500 mb-1">Nom de l'article</label>
+              <input id="item-name" type="text" placeholder="Ex : Bonbon, Boisson..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100 outline-none text-sm font-medium" />
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-semibold text-gray-500 mb-1">Quantité</label>
+              <div class="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-white">
+                <button onclick="changeQty(-1)" class="px-3 py-2.5 text-gray-600 hover:bg-gray-100 font-bold">−</button>
+                <input id="item-qty" type="number" min="1" value="1"
+                  class="w-full text-center text-sm font-bold outline-none py-2.5" />
+                <button onclick="changeQty(1)" class="px-3 py-2.5 text-gray-600 hover:bg-gray-100 font-bold">+</button>
+              </div>
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-semibold text-gray-500 mb-1">Prix (€)</label>
+              <div id="price-display"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-gray-900 text-emerald-400 font-receipt text-lg font-bold text-right truncate">
+                0.00 €
+              </div>
+            </div>
+          </div>
+
+          <!-- Numeric Keypad -->
+          <div class="grid grid-cols-4 gap-2">
+            <button onclick="pressKey('7')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">7</button>
+            <button onclick="pressKey('8')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">8</button>
+            <button onclick="pressKey('9')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">9</button>
+            <button onclick="pressKey('BACK')" class="py-3.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-lg font-bold text-orange-700 active:scale-95 transition">⌫</button>
+
+            <button onclick="pressKey('4')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">4</button>
+            <button onclick="pressKey('5')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">5</button>
+            <button onclick="pressKey('6')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">6</button>
+            <button onclick="pressKey('C')" class="py-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-sm font-bold text-rose-700 active:scale-95 transition">EFFACER</button>
+
+            <button onclick="pressKey('1')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">1</button>
+            <button onclick="pressKey('2')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">2</button>
+            <button onclick="pressKey('3')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">3</button>
+            <button onclick="addItemToCart()" class="row-span-2 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm active:scale-95 transition flex flex-col items-center justify-center gap-1">
+              <span class="text-xl">+</span>
+              <span>AJOUTER</span>
+            </button>
+
+            <button onclick="pressKey('0')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">0</button>
+            <button onclick="pressKey('00')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">00</button>
+            <button onclick="pressKey('.')" class="py-3.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-lg font-bold text-gray-800 active:scale-95 transition">,</button>
+          </div>
+        </div>
+
+        <!-- Cart Card -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-orange-100 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-gray-800 uppercase tracking-wide">Panier en cours</h2>
+            <button onclick="clearCart()" class="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline">
+              Vider le panier
+            </button>
+          </div>
+
+          <div id="cart-list" class="divide-y divide-gray-100 max-h-60 overflow-y-auto">
+            <p class="text-sm text-gray-400 text-center py-6">Aucun article dans le panier.</p>
+          </div>
+
+          <div class="mt-4 pt-4 border-t border-dashed border-gray-200 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-gray-500">Total à payer</div>
+              <div id="cart-count" class="text-xs font-medium text-gray-400">0 article</div>
+            </div>
+            <div id="cart-total" class="text-2xl sm:text-3xl font-extrabold text-gray-900">0,00 €</div>
+          </div>
+
+          <!-- Generate Unique Ticket CTA -->
+          <button onclick="createUniqueTicket()"
+            class="mt-4 w-full py-3.5 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-base shadow-md shadow-orange-200 transition active:scale-[0.98] flex items-center justify-center gap-2">
+            <span>🧾</span> Créer un Ticket Unique
+          </button>
+        </div>
+
+        <!-- Notification Log Card -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-orange-100 shadow-sm">
+          <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <h2 class="text-sm font-bold text-gray-800 uppercase tracking-wide flex items-center gap-2">
+              🔔 Notifications clients
+            </h2>
+            <div class="flex items-center gap-2">
+              <button onclick="requestNotificationPermission()" id="btn-enable-notif"
+                class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200">
+                Activer alertes navigateur
+              </button>
+              <button onclick="clearNotifications()" class="text-xs text-gray-400 hover:text-gray-600">
+                Effacer
+              </button>
+            </div>
+          </div>
+          <div id="notif-log" class="space-y-2 max-h-52 overflow-y-auto">
+            <p class="text-xs text-gray-400 text-center py-4">Aucune validation client pour le moment.</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Live 58mm Thermal Receipt Preview -->
+      <div class="lg:col-span-5 flex flex-col items-center gap-4 lg:sticky lg:top-24">
+
+        <!-- Printable 58mm Receipt Container -->
+        <div id="print-area" class="w-full max-w-[320px]">
+          <div class="receipt-paper rounded-t-xl px-5 pt-6 pb-5 font-receipt text-gray-900">
+            <!-- Mascot SVG on receipt (Monochrome Black Line Art) -->
+            <div id="receipt-mascot" class="flex justify-center mb-2"></div>
+
+            <div class="text-center border-b border-dashed border-gray-400 pb-3 mb-3">
+              <div class="text-base font-bold tracking-wider uppercase">MA BOUTIQUE</div>
+              <div class="text-[10px] text-gray-700 mt-0.5">Ticket personnalisé • Crafts&amp;Co.</div>
+              <div id="receipt-date" class="text-[10px] text-gray-700 mt-1">--/--/---- --:--</div>
+              <div id="receipt-id" class="text-[11px] font-bold mt-1">Ticket : #TK-2026-0000</div>
+            </div>
+
+            <!-- Items -->
+            <div id="receipt-items" class="text-[11px] space-y-1.5 border-b border-dashed border-gray-400 pb-3 mb-3">
+              <div class="text-center text-gray-500 py-2">Ajoutez des articles...</div>
+            </div>
+
+            <!-- Totals -->
+            <div class="space-y-1 text-xs border-b border-dashed border-gray-400 pb-3 mb-3">
+              <div class="flex justify-between">
+                <span>Sous-total :</span>
+                <span id="receipt-subtotal">0,00 €</span>
+              </div>
+              <div class="flex justify-between text-base font-bold pt-1">
+                <span>TOTAL :</span>
+                <span id="receipt-total">0,00 €</span>
+              </div>
+            </div>
+
+            <!-- Validation Code & QR Code -->
+            <div class="text-center">
+              <div class="text-[10px] uppercase tracking-wider font-bold text-gray-700">Code de validation</div>
+              <div id="receipt-code" class="text-2xl font-bold tracking-[0.25em] my-1">----</div>
+              <div class="text-[9px] text-gray-600 mb-2">Scannez le QR code puis entrez ce code</div>
+
+              <div class="flex justify-center my-2">
+                <div id="receipt-qr" class="p-1.5 bg-white inline-block"></div>
+              </div>
+
+              <div class="text-[10px] text-gray-700 mt-3 pt-2 border-t border-dashed border-gray-400">
+                Merci pour votre visite ! ★<br />
+                À très bientôt !
+              </div>
+            </div>
+          </div>
+          <div class="receipt-edge"></div>
+        </div>
+
+        <!-- Export & Print Buttons -->
+        <div class="no-print w-full max-w-[320px] flex flex-col gap-2.5">
+          <button onclick="saveReceiptAsPNG()"
+            class="w-full py-3 px-4 rounded-xl bg-gray-900 hover:bg-gray-800 text-white font-bold text-sm shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2">
+            <span>🖼️</span> Enregistrer dans la galerie (PNG)
+          </button>
+          <button onclick="window.print()"
+            class="w-full py-3 px-4 rounded-xl bg-white hover:bg-gray-50 text-gray-900 border border-gray-300 font-bold text-sm shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2">
+            <span>🖨️</span> Imprimer directement
+          </button>
+          <p class="text-[11px] text-center text-gray-500 px-2">
+            Astuce : Enregistrez en PNG (format 58mm) puis ouvrez l'image dans l'application <strong>Crafts&amp;Co.</strong> pour imprimer.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- MODE CLIENT (SCANNER / CODE)               -->
+    <!-- ========================================== -->
+    <section id="view-client" class="no-print hidden max-w-md mx-auto">
+      <div class="bg-white rounded-3xl p-6 border border-orange-100 shadow-lg text-center">
+        <div id="client-mascot" class="w-20 h-20 mx-auto rounded-3xl bg-orange-50 border border-orange-200 flex items-center justify-center mb-4"></div>
+        <h2 class="text-xl font-extrabold text-gray-900">Valider mon ticket</h2>
+        <p class="text-sm text-gray-500 mt-1 mb-6">
+          Entrez le numéro du ticket (si demandé) et le <strong>code à 4 chiffres</strong> inscrit sur votre ticket de caisse.
+        </p>
+
+        <div class="space-y-4 text-left">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Numéro du ticket</label>
+            <input id="client-ticket-id" type="text" placeholder="#TK-2026-1234"
+              class="w-full px-4 py-3 rounded-xl border border-gray-200 font-receipt text-sm focus:border-orange-400 focus:ring-2 focus:ring-orange-100 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Code à 4 chiffres</label>
+            <input id="client-code" type="text" inputmode="numeric" maxlength="4" placeholder="Ex : 4829"
+              class="w-full px-4 py-3.5 rounded-xl border border-gray-200 font-receipt text-2xl font-bold tracking-[0.35em] text-center focus:border-orange-400 focus:ring-2 focus:ring-orange-100 outline-none" />
+          </div>
+
+          <button onclick="validateClientCode()"
+            class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-md shadow-emerald-200 transition active:scale-[0.98]">
+            Valider mon ticket ✓
+          </button>
+        </div>
+
+        <div id="client-feedback" class="hidden mt-5 p-4 rounded-2xl text-sm font-semibold"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. CUTE BOY MASCOT SVG (Pastel for UI/Logo + Monochrome for Thermal Print)
+    // =========================================================================
+    const MASCOT_COLOR_SVG = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="100%" height="100%">
+        <rect width="120" height="120" rx="28" fill="#fff7ed"/>
+        <!-- Cute cap -->
+        <path d="M26 52 C26 24, 94 24, 94 52 Z" fill="#38bdf8" stroke="#1f2937" stroke-width="4" stroke-linejoin="round"/>
+        <circle cx="60" cy="23" r="6" fill="#fbbf24" stroke="#1f2937" stroke-width="3.5"/>
+        <!-- Cap brim -->
+        <path d="M22 52 Q60 44 98 52 L96 58 Q60 51 24 58 Z" fill="#0284c7" stroke="#1f2937" stroke-width="3.5" stroke-linejoin="round"/>
+        <!-- Face -->
+        <circle cx="60" cy="68" r="30" fill="#fde6d2" stroke="#1f2937" stroke-width="4"/>
+        <!-- Ears -->
+        <circle cx="29" cy="68" r="7" fill="#fde6d2" stroke="#1f2937" stroke-width="3.5"/>
+        <circle cx="91" cy="68" r="7" fill="#fde6d2" stroke="#1f2937" stroke-width="3.5"/>
+        <!-- Hair tufts -->
+        <path d="M36 53 Q44 62 50 53 Q58 63 66 53 Q74 62 84 53" fill="none" stroke="#1f2937" stroke-width="3.5" stroke-linecap="round"/>
+        <!-- Sparkling eyes -->
+        <circle cx="48" cy="68" r="5" fill="#1f2937"/>
+        <circle cx="49.5" cy="66" r="1.8" fill="#ffffff"/>
+        <circle cx="72" cy="68" r="5" fill="#1f2937"/>
+        <circle cx="73.5" cy="66" r="1.8" fill="#ffffff"/>
+        <!-- Rosy cheeks -->
+        <ellipse cx="39" cy="76" rx="5.5" ry="3.2" fill="#fca5a5" opacity="0.8"/>
+        <ellipse cx="81" cy="76" rx="5.5" ry="3.2" fill="#fca5a5" opacity="0.8"/>
+        <!-- Happy smile -->
+        <path d="M51 78 Q60 88 69 78" fill="none" stroke="#1f2937" stroke-width="3.8" stroke-linecap="round"/>
+      </svg>
+    `.trim();
+
+    const MASCOT_THERMAL_SVG = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="76" height="76">
+        <rect width="120" height="120" fill="#ffffff"/>
+        <!-- Cute cap -->
+        <path d="M26 52 C26 24, 94 24, 94 52 Z" fill="#ffffff" stroke="#000000" stroke-width="5" stroke-linejoin="round"/>
+        <circle cx="60" cy="23" r="6" fill="#000000"/>
+        <!-- Cap brim -->
+        <path d="M22 52 Q60 44 98 52 L96 58 Q60 51 24 58 Z" fill="#000000"/>
+        <!-- Face -->
+        <circle cx="60" cy="68" r="30" fill="#ffffff" stroke="#000000" stroke-width="5"/>
+        <!-- Ears -->
+        <circle cx="29" cy="68" r="7" fill="#ffffff" stroke="#000000" stroke-width="4"/>
+        <circle cx="91" cy="68" r="7" fill="#ffffff" stroke="#000000" stroke-width="4"/>
+        <!-- Hair tufts -->
+        <path d="M36 53 Q44 62 50 53 Q58 63 66 53 Q74 62 84 53" fill="none" stroke="#000000" stroke-width="4" stroke-linecap="round"/>
+        <!-- Sparkling eyes -->
+        <circle cx="48" cy="68" r="5.5" fill="#000000"/>
+        <circle cx="49.5" cy="66" r="1.8" fill="#ffffff"/>
+        <circle cx="72" cy="68" r="5.5" fill="#000000"/>
+        <circle cx="73.5" cy="66" r="1.8" fill="#ffffff"/>
+        <!-- Cute blush lines -->
+        <path d="M35 76 L41 76 M79 76 L85 76" stroke="#000000" stroke-width="3" stroke-linecap="round"/>
+        <!-- Happy smile -->
+        <path d="M50 78 Q60 89 70 78" fill="none" stroke="#000000" stroke-width="4.5" stroke-linecap="round"/>
+      </svg>
+    `.trim();
+
+    // Convert SVG string to Data URI
+    function svgToDataUri(svgString) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+    }
+
+    // Apply mascot to favicon, apple-touch-icon, dynamic PWA manifest, and UI
+    function setupMascotAndPWA() {
+      const iconUri = svgToDataUri(MASCOT_COLOR_SVG);
+
+      // Browser favicon & Home screen icon
+      document.getElementById('dynamic-favicon').setAttribute('href', iconUri);
+      document.getElementById('dynamic-apple-icon').setAttribute('href', iconUri);
+
+      // Header, Client view & Thermal Receipt mascot
+      document.getElementById('header-mascot').innerHTML = MASCOT_COLOR_SVG;
+      document.getElementById('client-mascot').innerHTML = MASCOT_COLOR_SVG;
+      document.getElementById('receipt-mascot').innerHTML = MASCOT_THERMAL_SVG;
+
+      // Silent dynamic Web App Manifest for PC / Mobile installation
+      const manifest = {
+        name: "Ma Boutique — Caisse Enregistreuse",
+        short_name: "Ma Caisse",
+        description: "Caisse enregistreuse avec tickets personnalisés pour imprimante thermique Crafts&Co.",
+        start_url: window.location.href.split('?')[0],
+        display: "standalone",
+        background_color: "#fdf8f3",
+        theme_color: "#fff7ed",
+        icons: [
+          { src: iconUri, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+          { src: iconUri, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      document.getElementById('dynamic-manifest').setAttribute('href', URL.createObjectURL(manifestBlob));
+    }
+
+    // Silent PWA Install Handler
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('btn-install-app');
+      btn.classList.remove('hidden');
+      btn.onclick = async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        btn.classList.add('hidden');
+      };
+    });
+
+    // =========================================================================
+    // 2. APP STATE & STORAGE
+    // =========================================================================
+    let priceInput = '';
+    let cart = [];
+    let currentTicket = null;
+    let unreadCount = 0;
+
+    const STORAGE_TICKETS = 'maboutique_tickets_v1';
+    const STORAGE_NOTIFS = 'maboutique_notifs_v1';
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('maboutique_channel') : null;
+
+    function formatEUR(value) {
+      return Number(value).toFixed(2).replace('.', ',') + ' €';
+    }
+
+    // =========================================================================
+    // 3. MODE SWITCHER
+    // =========================================================================
+    function switchMode(mode) {
+      const viewCaisse = document.getElementById('view-caisse');
+      const viewClient = document.getElementById('view-client');
+      const tabCaisse = document.getElementById('tab-caisse');
+      const tabClient = document.getElementById('tab-client');
+
+      if (mode === 'caisse') {
+        viewCaisse.classList.remove('hidden');
+        viewClient.classList.add('hidden');
+        tabCaisse.classList.add('bg-white', 'text-gray-900', 'shadow-sm');
+        tabCaisse.classList.remove('text-gray-600');
+        tabClient.classList.remove('bg-white', 'text-gray-900', 'shadow-sm');
+        tabClient.classList.add('text-gray-600');
+        unreadCount = 0;
+        updateBadge();
+      } else {
+        viewCaisse.classList.add('hidden');
+        viewClient.classList.remove('hidden');
+        tabClient.classList.add('bg-white', 'text-gray-900', 'shadow-sm');
+        tabClient.classList.remove('text-gray-600');
+        tabCaisse.classList.remove('bg-white', 'text-gray-900', 'shadow-sm');
+        tabCaisse.classList.add('text-gray-600');
+      }
+    }
+
+    // =========================================================================
+    // 4. KEYPAD & CART LOGIC
+    // =========================================================================
+    function updatePriceDisplay() {
+      const num = parseFloat(priceInput) || 0;
+      document.getElementById('price-display').textContent = formatEUR(num);
+    }
+
+    function pressKey(key) {
+      if (key === 'C') {
+        priceInput = '';
+      } else if (key === 'BACK') {
+        priceInput = priceInput.slice(0, -1);
+      } else if (key === '.') {
+        if (!priceInput.includes('.')) {
+          priceInput = priceInput === '' ? '0.' : priceInput + '.';
+        }
+      } else {
+        if (priceInput.includes('.') && priceInput.split('.')[1].length >= 2) return;
+        if (priceInput.length >= 7) return;
+        priceInput += key;
+      }
+      updatePriceDisplay();
+    }
+
+    function quickSelect(name, defaultPrice) {
+      document.getElementById('item-name').value = name;
+      priceInput = defaultPrice > 0 ? defaultPrice.toFixed(2) : '';
+      updatePriceDisplay();
+    }
+
+    function changeQty(delta) {
+      const input = document.getElementById('item-qty');
+      const val = Math.max(1, (parseInt(input.value, 10) || 1) + delta);
+      input.value = val;
+    }
+
+    function addItemToCart() {
+      const nameInput = document.getElementById('item-name');
+      const qtyInput = document.getElementById('item-qty');
+      const price = parseFloat(priceInput) || 0;
+      const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+      const name = nameInput.value.trim() || 'Article';
+
+      if (price <= 0) {
+        showToast('Veuillez saisir un prix supérieur à 0 €.', 'warning');
+        return;
+      }
+
+      cart.push({ id: Date.now() + Math.random(), name, qty, price });
+      nameInput.value = '';
+      qtyInput.value = '1';
+      priceInput = '';
+      updatePriceDisplay();
+      renderCart();
+      renderReceiptPreview();
+    }
+
+    function removeItem(id) {
+      cart = cart.filter(item => item.id !== id);
+      renderCart();
+      renderReceiptPreview();
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+      renderReceiptPreview();
+    }
+
+    function getCartTotal() {
+      return cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    }
+
+    function renderCart() {
+      const list = document.getElementById('cart-list');
+      const totalEl = document.getElementById('cart-total');
+      const countEl = document.getElementById('cart-count');
+
+      if (cart.length === 0) {
+        list.innerHTML = '<p class="text-sm text-gray-400 text-center py-6">Aucun article dans le panier.</p>';
+        totalEl.textContent = '0,00 €';
+        countEl.textContent = '0 article';
+        return;
+      }
+
+      const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+      countEl.textContent = `${totalQty} article${totalQty > 1 ? 's' : ''}`;
+      totalEl.textContent = formatEUR(getCartTotal());
+
+      list.innerHTML = cart.map(item => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-gray-800 truncate">${escapeHtml(item.name)}</div>
+            <div class="text-xs text-gray-500">${item.qty} × ${formatEUR(item.price)}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm font-bold text-gray-900">${formatEUR(item.qty * item.price)}</span>
+            <button onclick="removeItem(${item.id})" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="Supprimer">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // =========================================================================
+    // 5. UNIQUE TICKET & QR CODE GENERATOR
+    // =========================================================================
+    function generateUniqueId() {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      const year = new Date().getFullYear();
+      return `#TK-${year}-${rand}`;
+    }
+
+    function generate4DigitCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function createUniqueTicket() {
+      if (cart.length === 0) {
+        showToast('Ajoutez au moins un article avant de créer un ticket.', 'warning');
+        return;
+      }
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('fr-FR') + ' ' + now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const ticketId = generateUniqueId();
+      const code = generate4DigitCode();
+      const total = getCartTotal();
+
+      currentTicket = {
+        id: ticketId,
+        code,
+        dateStr,
+        items: cart.map(i => ({ ...i })),
+        total,
+        validated: false
+      };
+
+      // Save to localStorage for client validation
+      const tickets = JSON.parse(localStorage.getItem(STORAGE_TICKETS) || '{}');
+      tickets[ticketId] = currentTicket;
+      localStorage.setItem(STORAGE_TICKETS, JSON.stringify(tickets));
+
+      renderReceiptPreview();
+      showToast(`Ticket ${ticketId} créé ! Code : ${code}`, 'success');
+    }
+
+    function renderReceiptPreview() {
+      const itemsToShow = currentTicket ? currentTicket.items : cart;
+      const total = currentTicket ? currentTicket.total : getCartTotal();
+      const now = new Date();
+      const dateStr = currentTicket
+        ? currentTicket.dateStr
+        : (now.toLocaleDateString('fr-FR') + ' ' + now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+
+      document.getElementById('receipt-date').textContent = dateStr;
+      document.getElementById('receipt-id').textContent = 'Ticket : ' + (currentTicket ? currentTicket.id : '#TK-2026-0000');
+      document.getElementById('receipt-subtotal').textContent = formatEUR(total);
+      document.getElementById('receipt-total').textContent = formatEUR(total);
+      document.getElementById('receipt-code').textContent = currentTicket ? currentTicket.code : '----';
+
+      const itemsContainer = document.getElementById('receipt-items');
+      if (itemsToShow.length === 0) {
+        itemsContainer.innerHTML = '<div class="text-center text-gray-500 py-2">Ajoutez des articles...</div>';
+      } else {
+        itemsContainer.innerHTML = itemsToShow.map(item => `
+          <div class="flex justify-between gap-2">
+            <span class="truncate">${item.qty}x ${escapeHtml(item.name)}</span>
+            <span class="shrink-0 font-semibold">${formatEUR(item.qty * item.price)}</span>
+          </div>
+        `).join('');
+      }
+
+      // Render QR code
+      const qrContainer = document.getElementById('receipt-qr');
+      qrContainer.innerHTML = '';
+      if (currentTicket && typeof QRCode !== 'undefined') {
+        const baseUrl = window.location.href.split('?')[0];
+        const qrUrl = `${baseUrl}?ticket=${encodeURIComponent(currentTicket.id)}`;
+        new QRCode(qrContainer, {
+          text: qrUrl,
+          width: 112,
+          height: 112,
+          colorDark: "#000000",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    // =========================================================================
+    // 6. SAVE TO GALLERY (58mm / 384px WIDE PNG FOR CRAFTS&CO.)
+    // =========================================================================
+    async function saveReceiptAsPNG() {
+      const ticket = currentTicket || {
+        id: '#TK-2026-0000',
+        code: '----',
+        dateStr: document.getElementById('receipt-date').textContent,
+        items: cart,
+        total: getCartTotal()
+      };
+
+      if (ticket.items.length === 0) {
+        showToast('Créez un ticket ou ajoutez des articles avant d’enregistrer.', 'warning');
+        return;
+      }
+
+      const width = 384; // Standard 58mm thermal printer width (203dpi)
+      const padding = 22;
+      const lineHeight = 22;
+      const itemsHeight = Math.max(1, ticket.items.length) * lineHeight;
+      const height = 430 + itemsHeight;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      // White background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      let y = 20;
+
+      // Draw Cute Boy Mascot SVG
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, (width - 96) / 2, y, 96, 96);
+          resolve();
+        };
+        img.onerror = resolve;
+        img.src = svgToDataUri(MASCOT_THERMAL_SVG);
+      });
+      y += 108;
+
+      // Header
+      ctx.fillStyle = '#000000';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 20px "JetBrains Mono", monospace';
+      ctx.fillText('MA BOUTIQUE', width / 2, y);
+      y += 20;
+
+      ctx.font = '12px "JetBrains Mono", monospace';
+      ctx.fillText('Ticket personnalisé • Crafts&Co.', width / 2, y);
+      y += 18;
+      ctx.fillText(ticket.dateStr, width / 2, y);
+      y += 18;
+      ctx.font = 'bold 13px "JetBrains Mono", monospace';
+      ctx.fillText(`Ticket : ${ticket.id}`, width / 2, y);
+      y += 18;
+
+      // Dashed divider helper
+      const drawDivider = () => {
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(padding, y);
+        ctx.lineTo(width - padding, y);
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+        y += 20;
+      };
+
+      drawDivider();
+
+      // Items
+      ctx.font = '13px "JetBrains Mono", monospace';
+      ticket.items.forEach(item => {
+        const label = `${item.qty}x ${item.name}`.slice(0, 22);
+        const priceStr = formatEUR(item.qty * item.price);
+        ctx.textAlign = 'left';
+        ctx.fillText(label, padding, y);
+        ctx.textAlign = 'right';
+        ctx.fillText(priceStr, width - padding, y);
+        y += lineHeight;
+      });
+
+      y += 6;
+      drawDivider();
+
+      // Total
+      ctx.font = 'bold 20px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('TOTAL :', padding, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(formatEUR(ticket.total), width - padding, y);
+      y += 26;
+
+      drawDivider();
+
+      // Validation code
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 12px "JetBrains Mono", monospace';
+      ctx.fillText('CODE DE VALIDATION', width / 2, y);
+      y += 28;
+      ctx.font = 'bold 30px "JetBrains Mono", monospace';
+      ctx.fillText(ticket.code.split('').join(' '), width / 2, y);
+      y += 22;
+
+      // Draw QR code from DOM canvas/img
+      const qrCanvas = document.querySelector('#receipt-qr canvas');
+      const qrImg = document.querySelector('#receipt-qr img');
+      if (qrCanvas) {
+        ctx.drawImage(qrCanvas, (width - 120) / 2, y, 120, 120);
+        y += 134;
+      } else if (qrImg && qrImg.complete) {
+        ctx.drawImage(qrImg, (width - 120) / 2, y, 120, 120);
+        y += 134;
+      }
+
+      ctx.font = '12px "JetBrains Mono", monospace';
+      ctx.fillText('Merci pour votre visite ! ★', width / 2, y);
+      y += 16;
+      ctx.fillText('À très bientôt !', width / 2, y);
+
+      // Download PNG
+      const link = document.createElement('a');
+      link.download = `ticket-${ticket.id.replace('#', '')}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+
+      showToast('Ticket enregistré en PNG ! Prêt pour Crafts&Co.', 'success');
+    }
+
+    // =========================================================================
+    // 7. CLIENT CODE VALIDATION & INSTANT NOTIFICATIONS
+    // =========================================================================
+    function validateClientCode() {
+      const ticketInput = document.getElementById('client-ticket-id').value.trim().toUpperCase();
+      const codeInput = document.getElementById('client-code').value.trim();
+      const feedback = document.getElementById('client-feedback');
+
+      if (!codeInput || codeInput.length !== 4) {
+        feedback.className = 'mt-5 p-4 rounded-2xl text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+        feedback.textContent = 'Veuillez entrer un code valide à 4 chiffres.';
+        feedback.classList.remove('hidden');
+        return;
+      }
+
+      const tickets = JSON.parse(localStorage.getItem(STORAGE_TICKETS) || '{}');
+      let matchedTicket = null;
+
+      if (ticketInput && tickets[ticketInput]) {
+        if (tickets[ticketInput].code === codeInput) matchedTicket = tickets[ticketInput];
+      } else {
+        // Fallback: search by 4-digit code across saved tickets
+        matchedTicket = Object.values(tickets).find(t => t.code === codeInput);
+      }
+
+      if (!matchedTicket) {
+        feedback.className = 'mt-5 p-4 rounded-2xl text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+        feedback.textContent = 'Code ou numéro de ticket introuvable. Vérifiez votre ticket.';
+        feedback.classList.remove('hidden');
+        return;
+      }
+
+      // Mark validated & send notification
+      matchedTicket.validated = true;
+      tickets[matchedTicket.id] = matchedTicket;
+      localStorage.setItem(STORAGE_TICKETS, JSON.stringify(tickets));
+
+      const notif = {
+        id: Date.now(),
+        ticketId: matchedTicket.id,
+        code: matchedTicket.code,
+        total: matchedTicket.total,
+        time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      };
+
+      pushNotification(notif);
+      if (channel) channel.postMessage({ type: 'TICKET_VALIDATED', notif });
+
+      feedback.className = 'mt-5 p-4 rounded-2xl text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      feedback.innerHTML = `✅ Merci ! Le ticket <strong>${escapeHtml(matchedTicket.id)}</strong> (${formatEUR(matchedTicket.total)}) a été envoyé à la caisse.`;
+      feedback.classList.remove('hidden');
+      document.getElementById('client-code').value = '';
+    }
+
+    function pushNotification(notif) {
+      const notifs = JSON.parse(localStorage.getItem(STORAGE_NOTIFS) || '[]');
+      notifs.unshift(notif);
+      localStorage.setItem(STORAGE_NOTIFS, JSON.stringify(notifs.slice(0, 30)));
+      renderNotifications();
+
+      const onClientTab = !document.getElementById('view-client').classList.contains('hidden');
+      if (onClientTab) {
+        unreadCount++;
+        updateBadge();
+      }
+
+      showToast(`🔔 Ticket ${notif.ticketId} validé (${formatEUR(notif.total)}) !`, 'success');
+
+      // Browser Notification API
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Ticket validé !', {
+          body: `Le client a validé le ticket ${notif.ticketId} (${formatEUR(notif.total)})`,
+          icon: svgToDataUri(MASCOT_COLOR_SVG)
+        });
+      }
+    }
+
+    function updateBadge() {
+      const badge = document.getElementById('notif-badge');
+      if (unreadCount > 0) {
+        badge.textContent = unreadCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderNotifications() {
+      const container = document.getElementById('notif-log');
+      const notifs = JSON.parse(localStorage.getItem(STORAGE_NOTIFS) || '[]');
+      if (notifs.length === 0) {
+        container.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">Aucune validation client pour le moment.</p>';
+        return;
+      }
+      container.innerHTML = notifs.map(n => `
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-emerald-900">Ticket ${escapeHtml(n.ticketId)} validé</div>
+            <div class="text-[11px] text-emerald-700">Code : ${escapeHtml(n.code)} • ${escapeHtml(n.time)}</div>
+          </div>
+          <span class="text-sm font-extrabold text-emerald-800">${formatEUR(n.total)}</span>
+        </div>
+      `).join('');
+    }
+
+    function clearNotifications() {
+      localStorage.removeItem(STORAGE_NOTIFS);
+      unreadCount = 0;
+      updateBadge();
+      renderNotifications();
+    }
+
+    function requestNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast('Notifications non supportées sur ce navigateur.', 'warning');
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        if (perm === 'granted') {
+          showToast('Alertes navigateur activées !', 'success');
+          document.getElementById('btn-enable-notif').classList.add('hidden');
+        }
+      });
+    }
+
+    // Listen across tabs/windows
+    if (channel) {
+      channel.onmessage = (event) => {
+        if (event.data && event.data.type === 'TICKET_VALIDATED') {
+          renderNotifications();
+          unreadCount++;
+          updateBadge();
+          showToast(`🔔 Ticket ${event.data.notif.ticketId} validé !`, 'success');
+        }
+      };
+    }
+
+    // =========================================================================
+    // 8. TOAST UI (No alert())
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-gray-900 text-white border-emerald-500',
+        warning: 'bg-amber-50 text-amber-900 border-amber-300',
+        info: 'bg-white text-gray-900 border-gray-200'
+      };
+      el.className = `toast-enter pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-lg text-xs sm:text-sm font-semibold ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    // =========================================================================
+    // 9. INIT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      setupMascotAndPWA();
+      renderCart();
+      renderReceiptPreview();
+      renderNotifications();
+
+      if ('Notification' in window && Notification.permission === 'granted') {
+        document.getElementById('btn-enable-notif').classList.add('hidden');
+      }
+
+      // Check URL query param (?ticket=...) for QR code scan
+      const params = new URLSearchParams(window.location.search);
+      const scannedTicket = params.get('ticket');
+      if (scannedTicket) {
+        document.getElementById('client-ticket-id').value = scannedTicket;
+        switchMode('client');
+      }
+    });
+  </script>
+</body>
+</html>
