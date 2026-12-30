@@ -101,8 +101,14 @@
       <div class="flex items-center gap-3">
         <div id="header-mascot" class="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center shadow-sm overflow-hidden shrink-0"></div>
         <div>
-          <h1 class="text-lg sm:text-xl font-extrabold text-gray-900 leading-tight">Ma Boutique</h1>
-          <p class="text-xs text-gray-500 font-medium">Caisse enregistreuse • Crafts&amp;Co. 58mm</p>
+          <h1 id="header-shop-name" class="text-lg sm:text-xl font-extrabold text-gray-900 leading-tight">Ma Boutique</h1>
+          <div class="flex items-center gap-2 flex-wrap">
+            <p class="text-xs text-gray-500 font-medium">Caisse enregistreuse • Crafts&amp;Co. 58mm</p>
+            <span id="autosave-indicator" class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span id="autosave-text">Prêt</span>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -117,6 +123,10 @@
           <button id="tab-client" onclick="switchMode('client')"
             class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-gray-600 hover:text-gray-900 flex items-center gap-1.5">
             <span>📱</span> Mode Client
+          </button>
+          <button id="tab-historique" onclick="switchMode('historique')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-gray-600 hover:text-gray-900 flex items-center gap-1.5">
+            <span>🗂️</span> Historique &amp; Sauv.
           </button>
         </div>
 
@@ -291,7 +301,7 @@
             <div id="receipt-mascot" class="flex justify-center mb-2"></div>
 
             <div class="text-center border-b border-dashed border-gray-400 pb-3 mb-3">
-              <div class="text-base font-bold tracking-wider uppercase">MA BOUTIQUE</div>
+              <div id="receipt-shop-name" class="text-base font-bold tracking-wider uppercase">MA BOUTIQUE</div>
               <div class="text-[10px] text-gray-700 mt-0.5">Ticket personnalisé • Crafts&amp;Co.</div>
               <div id="receipt-date" class="text-[10px] text-gray-700 mt-1">--/--/---- --:--</div>
               <div id="receipt-id" class="text-[11px] font-bold mt-1">Ticket : #TK-2026-0000</div>
@@ -382,6 +392,67 @@
 
         <div id="client-feedback" class="hidden mt-5 p-4 rounded-2xl text-sm font-semibold"></div>
       </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- MODE HISTORIQUE & SAUVEGARDE               -->
+    <!-- ========================================== -->
+    <section id="view-historique" class="no-print hidden max-w-4xl mx-auto space-y-6">
+
+      <!-- Preferences & Backup Card -->
+      <div class="bg-white rounded-2xl p-5 border border-orange-100 shadow-sm space-y-5">
+        <div>
+          <h2 class="text-base font-extrabold text-gray-900">Paramètres &amp; Sauvegarde automatique</h2>
+          <p class="text-xs text-gray-500 mt-0.5">Toutes vos données sont enregistrées automatiquement sur cet appareil à chaque action.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+          <div>
+            <label for="pref-shop-name" class="block text-xs font-semibold text-gray-600 mb-1">Nom de la boutique</label>
+            <input id="pref-shop-name" type="text" placeholder="Ma Boutique" oninput="updateShopName(this.value)"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100 outline-none text-sm font-medium" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportBackup()"
+              class="px-3.5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+              <span>⬇️</span> Exporter (.json)
+            </button>
+            <button onclick="document.getElementById('import-backup-input').click()"
+              class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-800 border border-gray-300 text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+              <span>⬆️</span> Importer (.json)
+            </button>
+            <input id="import-backup-input" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+          </div>
+        </div>
+
+        <!-- Inline Two-Step Reset (No confirm()) -->
+        <div class="pt-4 border-t border-dashed border-gray-200 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs text-gray-500">Besoin de repartir à zéro ? Exportez d'abord une sauvegarde si nécessaire.</p>
+          <div id="reset-controls" class="flex items-center gap-2">
+            <button id="btn-reset-init" onclick="requestReset()"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition">
+              Réinitialiser les données
+            </button>
+            <div id="reset-confirm-box" class="hidden flex items-center gap-2">
+              <span class="text-xs font-semibold text-rose-700">Confirmer ?</span>
+              <button onclick="confirmReset()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition">Oui, tout effacer</button>
+              <button onclick="cancelReset()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 transition">Annuler</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tickets History Card -->
+      <div class="bg-white rounded-2xl p-5 border border-orange-100 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-bold text-gray-800 uppercase tracking-wide">Historique des tickets créés</h2>
+          <span id="history-count" class="text-xs font-semibold text-gray-400">0 ticket</span>
+        </div>
+        <div id="history-list" class="space-y-2.5 max-h-[420px] overflow-y-auto">
+          <p class="text-sm text-gray-400 text-center py-8">Aucun ticket enregistré pour le moment.</p>
+        </div>
+      </div>
+
     </section>
 
   </main>
@@ -504,13 +575,201 @@
     let cart = [];
     let currentTicket = null;
     let unreadCount = 0;
+    let shopName = 'Ma Boutique';
+    let lastSavedAt = null;
 
     const STORAGE_TICKETS = 'maboutique_tickets_v1';
     const STORAGE_NOTIFS = 'maboutique_notifs_v1';
+    const STORAGE_STATE = 'maboutique_autosave_v1';
     const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('maboutique_channel') : null;
 
     function formatEUR(value) {
       return Number(value).toFixed(2).replace('.', ',') + ' €';
+    }
+
+    function updateAutoSaveIndicator(timeStr) {
+      const textEl = document.getElementById('autosave-text');
+      if (!textEl) return;
+      textEl.textContent = timeStr ? `Sauvegardé à ${timeStr}` : 'Sauvegarde active';
+    }
+
+    function saveState() {
+      const itemNameEl = document.getElementById('item-name');
+      const itemQtyEl = document.getElementById('item-qty');
+      const nowTime = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      lastSavedAt = nowTime;
+
+      const state = {
+        shopName,
+        priceInput,
+        itemName: itemNameEl ? itemNameEl.value : '',
+        itemQty: itemQtyEl ? itemQtyEl.value : '1',
+        cart,
+        currentTicket,
+        lastSavedAt
+      };
+      try {
+        localStorage.setItem(STORAGE_STATE, JSON.stringify(state));
+        updateAutoSaveIndicator(nowTime);
+      } catch (err) {
+        console.error('Erreur sauvegarde auto:', err);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_STATE);
+        if (!raw) return;
+        const state = JSON.parse(raw);
+        if (state.shopName) shopName = state.shopName;
+        if (typeof state.priceInput === 'string') priceInput = state.priceInput;
+        if (Array.isArray(state.cart)) cart = state.cart;
+        if (state.currentTicket) currentTicket = state.currentTicket;
+        if (state.lastSavedAt) {
+          lastSavedAt = state.lastSavedAt;
+          updateAutoSaveIndicator(lastSavedAt);
+        }
+
+        const itemNameEl = document.getElementById('item-name');
+        const itemQtyEl = document.getElementById('item-qty');
+        const prefShopEl = document.getElementById('pref-shop-name');
+        if (itemNameEl && typeof state.itemName === 'string') itemNameEl.value = state.itemName;
+        if (itemQtyEl && state.itemQty) itemQtyEl.value = state.itemQty;
+        if (prefShopEl) prefShopEl.value = shopName;
+
+        applyShopNameUI();
+        updatePriceDisplay();
+      } catch (err) {
+        console.error('Erreur restauration état:', err);
+      }
+    }
+
+    function applyShopNameUI() {
+      const displayShop = (shopName || 'Ma Boutique').trim() || 'Ma Boutique';
+      const headerEl = document.getElementById('header-shop-name');
+      const receiptEl = document.getElementById('receipt-shop-name');
+      if (headerEl) headerEl.textContent = displayShop;
+      if (receiptEl) receiptEl.textContent = displayShop.toUpperCase();
+    }
+
+    function updateShopName(val) {
+      shopName = val;
+      applyShopNameUI();
+      saveState();
+    }
+
+    // =========================================================================
+    // 3. MODE SWITCHER
+    // =========================================================================
+    function switchMode(mode) {
+      const viewCaisse = document.getElementById('view-caisse');
+      const viewClient = document.getElementById('view-client');
+      const viewHist = document.getElementById('view-historique');
+      const tabCaisse = document.getElementById('tab-caisse');
+      const tabClient = document.getElementById('tab-client');
+      const tabHist = document.getElementById('tab-historique');
+
+      const allViews = [viewCaisse, viewClient, viewHist];
+      const allTabs = [tabCaisse, tabClient, tabHist];
+
+      allViews.forEach(v => v.classList.add('hidden'));
+      allTabs.forEach(t => {
+        t.classList.remove('bg-white', 'text-gray-900', 'shadow-sm');
+        t.classList.add('text-gray-600');
+      });
+
+      if (mode === 'caisse') {
+        viewCaisse.classList.remove('hidden');
+        tabCaisse.classList.add('bg-white', 'text-gray-900', 'shadow-sm');
+        tabCaisse.classList.remove('text-gray-600');
+        unreadCount = 0;
+        updateBadge();
+      } else if (mode === 'client') {
+        viewClient.classList.remove('hidden');
+        tabClient.classList.add('bg-white', 'text-gray-900', 'shadow-sm');
+        tabClient.classList.remove('text-gray-600');
+      } else {
+        viewHist.classList.remove('hidden');
+        tabHist.classList.add('bg-white', 'text-gray-900', 'shadow-sm');
+        tabHist.classList.remove('text-gray-600');
+        renderHistory();
+      }
+    }
+
+    // =========================================================================
+    // 4. KEYPAD & CART LOGIC
+    // =========================================================================
+    function updatePriceDisplay() {
+      const num = parseFloat(priceInput) || 0;
+      document.getElementById('price-display').textContent = formatEUR(num);
+    }
+
+    function pressKey(key) {
+      if (key === 'C') {
+        priceInput = '';
+      } else if (key === 'BACK') {
+        priceInput = priceInput.slice(0, -1);
+      } else if (key === '.') {
+        if (!priceInput.includes('.')) {
+          priceInput = priceInput === '' ? '0.' : priceInput + '.';
+        }
+      } else {
+        if (priceInput.includes('.') && priceInput.split('.')[1].length >= 2) return;
+        if (priceInput.length >= 7) return;
+        priceInput += key;
+      }
+      updatePriceDisplay();
+      saveState();
+    }
+
+    function quickSelect(name, defaultPrice) {
+      document.getElementById('item-name').value = name;
+      priceInput = defaultPrice > 0 ? defaultPrice.toFixed(2) : '';
+      updatePriceDisplay();
+      saveState();
+    }
+
+    function changeQty(delta) {
+      const input = document.getElementById('item-qty');
+      const val = Math.max(1, (parseInt(input.value, 10) || 1) + delta);
+      input.value = val;
+      saveState();
+    }
+
+    function addItemToCart() {
+      const nameInput = document.getElementById('item-name');
+      const qtyInput = document.getElementById('item-qty');
+      const price = parseFloat(priceInput) || 0;
+      const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+      const name = nameInput.value.trim() || 'Article';
+
+      if (price <= 0) {
+        showToast('Veuillez saisir un prix supérieur à 0 €.', 'warning');
+        return;
+      }
+
+      cart.push({ id: Date.now() + Math.random(), name, qty, price });
+      nameInput.value = '';
+      qtyInput.value = '1';
+      priceInput = '';
+      updatePriceDisplay();
+      renderCart();
+      renderReceiptPreview();
+      saveState();
+    }
+
+    function removeItem(id) {
+      cart = cart.filter(item => item.id !== id);
+      renderCart();
+      renderReceiptPreview();
+      saveState();
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+      renderReceiptPreview();
+      saveState();
     }
 
     // =========================================================================
@@ -691,6 +950,8 @@
       localStorage.setItem(STORAGE_TICKETS, JSON.stringify(tickets));
 
       renderReceiptPreview();
+      renderHistory();
+      saveState();
       showToast(`Ticket ${ticketId} créé ! Code : ${code}`, 'success');
     }
 
@@ -787,7 +1048,7 @@
       ctx.fillStyle = '#000000';
       ctx.textAlign = 'center';
       ctx.font = 'bold 20px "JetBrains Mono", monospace';
-      ctx.fillText('MA BOUTIQUE', width / 2, y);
+      ctx.fillText(((shopName || 'MA BOUTIQUE').trim() || 'MA BOUTIQUE').toUpperCase(), width / 2, y);
       y += 20;
 
       ctx.font = '12px "JetBrains Mono", monospace';
@@ -875,7 +1136,153 @@
     }
 
     // =========================================================================
-    // 7. CLIENT CODE VALIDATION & INSTANT NOTIFICATIONS
+    // 8. HISTORY, BACKUP (.JSON) & RESET
+    // =========================================================================
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      const countEl = document.getElementById('history-count');
+      if (!list || !countEl) return;
+
+      const ticketsObj = JSON.parse(localStorage.getItem(STORAGE_TICKETS) || '{}');
+      const tickets = Object.values(ticketsObj).reverse();
+      countEl.textContent = `${tickets.length} ticket${tickets.length > 1 ? 's' : ''}`;
+
+      if (tickets.length === 0) {
+        list.innerHTML = '<p class="text-sm text-gray-400 text-center py-8">Aucun ticket enregistré pour le moment.</p>';
+        return;
+      }
+
+      list.innerHTML = tickets.map(t => `
+        <div class="p-3.5 rounded-xl border ${t.validated ? 'bg-emerald-50/50 border-emerald-200' : 'bg-gray-50 border-gray-200'} flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-receipt text-sm font-bold text-gray-900">${escapeHtml(t.id)}</span>
+              ${t.validated
+                ? '<span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 rounded-full">Validé ✓</span>'
+                : '<span class="px-2 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-800 rounded-full">En attente</span>'}
+            </div>
+            <div class="text-xs text-gray-500 mt-0.5">
+              ${escapeHtml(t.dateStr)} • Code : <strong>${escapeHtml(t.code)}</strong> • ${t.items.length} ligne${t.items.length > 1 ? 's' : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-extrabold text-gray-900 mr-1">${formatEUR(t.total)}</span>
+            <button onclick="loadTicketFromHistory('${escapeHtml(t.id)}')"
+              class="px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 hover:bg-gray-100 text-xs font-semibold text-gray-800 transition">
+              Afficher
+            </button>
+            <button onclick="deleteTicketFromHistory('${escapeHtml(t.id)}')"
+              class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="Supprimer">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function loadTicketFromHistory(ticketId) {
+      const tickets = JSON.parse(localStorage.getItem(STORAGE_TICKETS) || '{}');
+      if (!tickets[ticketId]) return;
+      currentTicket = tickets[ticketId];
+      renderReceiptPreview();
+      saveState();
+      switchMode('caisse');
+      showToast(`Ticket ${ticketId} rechargé dans l'aperçu.`, 'info');
+    }
+
+    function deleteTicketFromHistory(ticketId) {
+      const tickets = JSON.parse(localStorage.getItem(STORAGE_TICKETS) || '{}');
+      delete tickets[ticketId];
+      localStorage.setItem(STORAGE_TICKETS, JSON.stringify(tickets));
+      if (currentTicket && currentTicket.id === ticketId) {
+        currentTicket = null;
+        renderReceiptPreview();
+      }
+      renderHistory();
+      saveState();
+      showToast(`Ticket ${ticketId} supprimé.`, 'info');
+    }
+
+    function exportBackup() {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        state: JSON.parse(localStorage.getItem(STORAGE_STATE) || 'null'),
+        tickets: JSON.parse(localStorage.getItem(STORAGE_TICKETS) || '{}'),
+        notifs: JSON.parse(localStorage.getItem(STORAGE_NOTIFS) || '[]')
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateTag = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `sauvegarde-ma-boutique-${dateTag}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Sauvegarde .json téléchargée !', 'success');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.tickets) localStorage.setItem(STORAGE_TICKETS, JSON.stringify(data.tickets));
+          if (data.notifs) localStorage.setItem(STORAGE_NOTIFS, JSON.stringify(data.notifs));
+          if (data.state) localStorage.setItem(STORAGE_STATE, JSON.stringify(data.state));
+
+          loadState();
+          renderCart();
+          renderReceiptPreview();
+          renderNotifications();
+          renderHistory();
+          saveState();
+          showToast('Sauvegarde importée avec succès !', 'success');
+        } catch (err) {
+          showToast('Fichier de sauvegarde invalide.', 'warning');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function requestReset() {
+      document.getElementById('btn-reset-init').classList.add('hidden');
+      document.getElementById('reset-confirm-box').classList.remove('hidden');
+    }
+
+    function cancelReset() {
+      document.getElementById('reset-confirm-box').classList.add('hidden');
+      document.getElementById('btn-reset-init').classList.remove('hidden');
+    }
+
+    function confirmReset() {
+      localStorage.removeItem(STORAGE_STATE);
+      localStorage.removeItem(STORAGE_TICKETS);
+      localStorage.removeItem(STORAGE_NOTIFS);
+      priceInput = '';
+      cart = [];
+      currentTicket = null;
+      unreadCount = 0;
+      shopName = 'Ma Boutique';
+      document.getElementById('item-name').value = '';
+      document.getElementById('item-qty').value = '1';
+      document.getElementById('pref-shop-name').value = shopName;
+      applyShopNameUI();
+      updatePriceDisplay();
+      renderCart();
+      renderReceiptPreview();
+      renderNotifications();
+      renderHistory();
+      updateBadge();
+      cancelReset();
+      updateAutoSaveIndicator(null);
+      showToast('Toutes les données ont été réinitialisées.', 'info');
+    }
+
+    // =========================================================================
+    // 9. TOAST UI (No alert())
     // =========================================================================
     function validateClientCode() {
       const ticketInput = document.getElementById('client-ticket-id').value.trim().toUpperCase();
@@ -1031,11 +1438,21 @@
     // =========================================================================
     // 9. INIT
     // =========================================================================
+    // 10. INIT
+    // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
       setupMascotAndPWA();
+      loadState();
       renderCart();
       renderReceiptPreview();
       renderNotifications();
+      renderHistory();
+
+      // Auto-save on typing in item name / quantity fields
+      const itemNameEl = document.getElementById('item-name');
+      const itemQtyEl = document.getElementById('item-qty');
+      if (itemNameEl) itemNameEl.addEventListener('input', saveState);
+      if (itemQtyEl) itemQtyEl.addEventListener('input', saveState);
 
       if ('Notification' in window && Notification.permission === 'granted') {
         document.getElementById('btn-enable-notif').classList.add('hidden');
