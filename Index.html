@@ -772,104 +772,6 @@
       saveState();
     }
 
-    // =========================================================================
-    // 3. MODE SWITCHER
-    // =========================================================================
-    function switchMode(mode) {
-      const viewCaisse = document.getElementById('view-caisse');
-      const viewClient = document.getElementById('view-client');
-      const tabCaisse = document.getElementById('tab-caisse');
-      const tabClient = document.getElementById('tab-client');
-
-      if (mode === 'caisse') {
-        viewCaisse.classList.remove('hidden');
-        viewClient.classList.add('hidden');
-        tabCaisse.classList.add('bg-white', 'text-gray-900', 'shadow-sm');
-        tabCaisse.classList.remove('text-gray-600');
-        tabClient.classList.remove('bg-white', 'text-gray-900', 'shadow-sm');
-        tabClient.classList.add('text-gray-600');
-        unreadCount = 0;
-        updateBadge();
-      } else {
-        viewCaisse.classList.add('hidden');
-        viewClient.classList.remove('hidden');
-        tabClient.classList.add('bg-white', 'text-gray-900', 'shadow-sm');
-        tabClient.classList.remove('text-gray-600');
-        tabCaisse.classList.remove('bg-white', 'text-gray-900', 'shadow-sm');
-        tabCaisse.classList.add('text-gray-600');
-      }
-    }
-
-    // =========================================================================
-    // 4. KEYPAD & CART LOGIC
-    // =========================================================================
-    function updatePriceDisplay() {
-      const num = parseFloat(priceInput) || 0;
-      document.getElementById('price-display').textContent = formatEUR(num);
-    }
-
-    function pressKey(key) {
-      if (key === 'C') {
-        priceInput = '';
-      } else if (key === 'BACK') {
-        priceInput = priceInput.slice(0, -1);
-      } else if (key === '.') {
-        if (!priceInput.includes('.')) {
-          priceInput = priceInput === '' ? '0.' : priceInput + '.';
-        }
-      } else {
-        if (priceInput.includes('.') && priceInput.split('.')[1].length >= 2) return;
-        if (priceInput.length >= 7) return;
-        priceInput += key;
-      }
-      updatePriceDisplay();
-    }
-
-    function quickSelect(name, defaultPrice) {
-      document.getElementById('item-name').value = name;
-      priceInput = defaultPrice > 0 ? defaultPrice.toFixed(2) : '';
-      updatePriceDisplay();
-    }
-
-    function changeQty(delta) {
-      const input = document.getElementById('item-qty');
-      const val = Math.max(1, (parseInt(input.value, 10) || 1) + delta);
-      input.value = val;
-    }
-
-    function addItemToCart() {
-      const nameInput = document.getElementById('item-name');
-      const qtyInput = document.getElementById('item-qty');
-      const price = parseFloat(priceInput) || 0;
-      const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
-      const name = nameInput.value.trim() || 'Article';
-
-      if (price <= 0) {
-        showToast('Veuillez saisir un prix supérieur à 0 €.', 'warning');
-        return;
-      }
-
-      cart.push({ id: Date.now() + Math.random(), name, qty, price });
-      nameInput.value = '';
-      qtyInput.value = '1';
-      priceInput = '';
-      updatePriceDisplay();
-      renderCart();
-      renderReceiptPreview();
-    }
-
-    function removeItem(id) {
-      cart = cart.filter(item => item.id !== id);
-      renderCart();
-      renderReceiptPreview();
-    }
-
-    function clearCart() {
-      cart = [];
-      renderCart();
-      renderReceiptPreview();
-    }
-
     function getCartTotal() {
       return cart.reduce((sum, item) => sum + item.price * item.qty, 0);
     }
@@ -1465,6 +1367,17 @@
         document.getElementById('client-ticket-id').value = scannedTicket;
         switchMode('client');
       }
+
+      // Bind navigation tabs reliably with addEventListener
+      document.getElementById('tab-caisse').addEventListener('click', () => switchMode('caisse'));
+      document.getElementById('tab-client').addEventListener('click', () => switchMode('client'));
+      document.getElementById('tab-historique').addEventListener('click', () => switchMode('historique'));
+
+      // Extra silent auto-save when leaving or hiding the page
+      window.addEventListener('beforeunload', saveState);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') saveState();
+      });
     });
   </script>
 </body>
